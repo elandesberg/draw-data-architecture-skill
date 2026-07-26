@@ -1,0 +1,155 @@
+{
+  "title": "Customer Revenue Data Flow",
+  "subtitle": "Operational systems → warehouse → reporting",
+  "direction": "TB",
+  "routing": "polyline",
+  "groups": [
+    {
+      "id": "crm",
+      "label": "CRM database",
+      "description": "PostgreSQL",
+      "color": "#0F766E",
+      "fill": "#ECFDF5"
+    },
+    {
+      "id": "commerce",
+      "label": "Commerce database",
+      "description": "MySQL",
+      "color": "#0369A1",
+      "fill": "#F0F9FF"
+    },
+    {
+      "id": "warehouse",
+      "label": "Analytics warehouse",
+      "description": "Snowflake · dbt",
+      "color": "#4F46E5",
+      "fill": "#EEF2FF"
+    },
+    {
+      "id": "serving",
+      "label": "Serving layer",
+      "description": "Semantic model · BI",
+      "color": "#B45309",
+      "fill": "#FFFBEB"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "crm_customers",
+      "label": "customers",
+      "subtitle": "public.customers",
+      "kind": "table",
+      "group": "crm",
+      "description": "Customer profile and segmentation"
+    },
+    {
+      "id": "commerce_orders",
+      "label": "orders",
+      "subtitle": "core.orders",
+      "kind": "table",
+      "group": "commerce",
+      "description": "Order header and financial state"
+    },
+    {
+      "id": "crm_ingest",
+      "label": "CRM ingestion",
+      "subtitle": "CDC connector",
+      "kind": "pipeline",
+      "group": "warehouse",
+      "details": ["Every 15 minutes", "Deduplicate on customer_id"]
+    },
+    {
+      "id": "order_ingest",
+      "label": "Order ingestion",
+      "subtitle": "CDC connector",
+      "kind": "pipeline",
+      "group": "warehouse",
+      "details": ["Every 5 minutes", "Append + merge"]
+    },
+    {
+      "id": "dim_customer",
+      "label": "dim_customer",
+      "subtitle": "analytics.dim_customer",
+      "kind": "model",
+      "group": "warehouse",
+      "description": "Conformed customer dimension",
+      "grain": "1 row per customer version"
+    },
+    {
+      "id": "fct_order",
+      "label": "fct_order",
+      "subtitle": "analytics.fct_order",
+      "kind": "model",
+      "group": "warehouse",
+      "description": "Conformed order facts",
+      "grain": "1 row per order"
+    },
+    {
+      "id": "customer_revenue",
+      "label": "customer_revenue_daily",
+      "subtitle": "marts.customer_revenue_daily",
+      "kind": "model",
+      "group": "serving",
+      "description": "Daily customer revenue rollup",
+      "grain": "1 row per customer per day"
+    },
+    {
+      "id": "revenue_dashboard",
+      "label": "Revenue dashboard",
+      "subtitle": "Executive reporting",
+      "kind": "dashboard",
+      "group": "serving",
+      "details": ["Revenue trend", "Segment and region slices"]
+    }
+  ],
+  "edges": [
+    {
+      "from": "crm_customers",
+      "to": "crm_ingest",
+      "kind": "flow",
+      "label": "CDC · 15 min"
+    },
+    {
+      "from": "crm_ingest",
+      "to": "dim_customer",
+      "kind": "flow",
+      "label": "deduplicate + SCD2"
+    },
+    {
+      "from": "commerce_orders",
+      "to": "order_ingest",
+      "kind": "flow",
+      "label": "CDC · 5 min"
+    },
+    {
+      "from": "order_ingest",
+      "to": "fct_order",
+      "kind": "flow",
+      "label": "normalize + merge"
+    },
+    {
+      "from": "dim_customer",
+      "to": "customer_revenue",
+      "kind": "lookup",
+      "label": "enrich by customer_id",
+      "cardinality": "1:N"
+    },
+    {
+      "from": "fct_order",
+      "to": "customer_revenue",
+      "kind": "aggregate",
+      "label": "daily SUM(net_amount)"
+    },
+    {
+      "from": "customer_revenue",
+      "to": "revenue_dashboard",
+      "kind": "flow",
+      "label": "semantic model"
+    }
+  ],
+  "show_legend": false,
+  "show_notes": false,
+  "notes": [
+    "Overview intentionally omits field-level logic; see the companion field-lineage diagram."
+  ]
+}

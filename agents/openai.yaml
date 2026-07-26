@@ -1,0 +1,4 @@
+interface:
+  display_name: "Draw Data Architecture"
+  short_description: "Create polished data architecture diagrams"
+  default_prompt: "Use $draw-data-architecture to turn this data flow into a Google Docs-ready architecture diagram."

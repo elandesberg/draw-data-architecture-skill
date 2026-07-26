@@ -1,0 +1,150 @@
+{
+  "title": "Customer Revenue Field Lineage",
+  "subtitle": "Join, grouping, slicing, filtering, and aggregation logic",
+  "direction": "TB",
+  "routing": "polyline",
+  "groups": [],
+  "nodes": [
+    {
+      "id": "dim_customer",
+      "label": "dim_customer",
+      "subtitle": "analytics.dim_customer",
+      "kind": "model",
+      "grain": "1 row per customer version",
+      "fields": [
+        {
+          "id": "customer_id",
+          "name": "customer_id",
+          "type": "UUID",
+          "tags": ["PK", "JOIN"]
+        },
+        {
+          "id": "segment",
+          "name": "segment",
+          "type": "TEXT",
+          "tags": ["SLICE"]
+        },
+        {
+          "id": "region",
+          "name": "region",
+          "type": "TEXT",
+          "tags": ["SLICE"]
+        }
+      ]
+    },
+    {
+      "id": "fct_order",
+      "label": "fct_order",
+      "subtitle": "analytics.fct_order",
+      "kind": "model",
+      "grain": "1 row per order",
+      "fields": [
+        {
+          "id": "order_id",
+          "name": "order_id",
+          "type": "UUID",
+          "tags": ["PK"]
+        },
+        {
+          "id": "customer_id",
+          "name": "customer_id",
+          "type": "UUID",
+          "tags": ["FK", "JOIN"]
+        },
+        {
+          "id": "ordered_at",
+          "name": "ordered_at",
+          "type": "TIMESTAMP",
+          "tags": ["TIME", "GROUP"]
+        },
+        {
+          "id": "status",
+          "name": "status",
+          "type": "TEXT",
+          "tags": ["FILTER"]
+        },
+        {
+          "id": "net_amount",
+          "name": "net_amount",
+          "type": "NUMBER",
+          "tags": ["MEASURE"]
+        }
+      ]
+    },
+    {
+      "id": "customer_revenue_daily",
+      "label": "customer_revenue_daily",
+      "subtitle": "marts.customer_revenue_daily",
+      "kind": "model",
+      "grain": "1 row per customer per day",
+      "fields": [
+        {
+          "id": "customer_id",
+          "name": "customer_id",
+          "type": "UUID",
+          "tags": ["GROUP", "JOIN"]
+        },
+        {
+          "id": "order_date",
+          "name": "order_date",
+          "type": "DATE",
+          "tags": ["GROUP", "TIME"]
+        },
+        {
+          "id": "net_revenue",
+          "name": "net_revenue",
+          "type": "NUMBER",
+          "tags": ["MEASURE"]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "dim_customer.customer_id",
+      "to": "fct_order.customer_id",
+      "kind": "join",
+      "label": "customer_id",
+      "cardinality": "1:N",
+      "status": "confirmed"
+    },
+    {
+      "from": "fct_order.customer_id",
+      "to": "customer_revenue_daily.customer_id",
+      "kind": "aggregate",
+      "label": "GROUP BY"
+    },
+    {
+      "from": "fct_order.ordered_at",
+      "to": "customer_revenue_daily.order_date",
+      "kind": "aggregate",
+      "label": "DATE(ordered_at)"
+    },
+    {
+      "from": "fct_order.net_amount",
+      "to": "customer_revenue_daily.net_revenue",
+      "kind": "aggregate",
+      "label": "SUM(net_amount)"
+    },
+    {
+      "from": "fct_order.status",
+      "to": "customer_revenue_daily",
+      "kind": "filter",
+      "label": "status = 'completed'"
+    },
+    {
+      "from": "dim_customer.customer_id",
+      "to": "customer_revenue_daily.customer_id",
+      "kind": "lookup",
+      "label": "slice join · segment / region",
+      "cardinality": "1:N",
+      "constraint": false
+    }
+  ],
+  "show_legend": false,
+  "show_notes": false,
+  "notes": [
+    "Revenue includes completed orders only.",
+    "Amounts are net of refunds and expressed in USD."
+  ]
+}
